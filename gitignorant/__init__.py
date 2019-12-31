@@ -93,7 +93,10 @@ class Rule:
         if pat.startswith("/"):
             anchor = True
             pat = pat[1:]
-        elif is_dir and "/" in pat:
+        elif "/" in pat:
+            #   * If there is a separator at the beginning or middle (or both) of the
+            #     pattern, then the pattern is relative to the directory level of the
+            #     particular .gitignore file itself.
             anchor = True
         else:
             anchor = False
