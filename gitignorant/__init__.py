@@ -16,8 +16,57 @@ __all__ = [
     "try_parse_rule",
 ]
 
-# TODO: this may not correctly support \] within ]
-specials_re = re.compile(r"(\*+|\[|]|\?)")
+# A complete bracket expression is one token: a leading "!" or "^" negates it,
+# a "]" right after the opening "[" (or after the negation) is a literal member,
+# and "[:name:]" is a character class.
+specials_re = re.compile(r"(\[[!^]?]?(?:\[:[a-z]+:]|[^]])*]|\*+|\[|]|\?)")
+
+_POSIX_CLASSES = {
+    "alnum": "0-9A-Za-z",
+    "alpha": "A-Za-z",
+    "blank": " \\t",
+    "cntrl": "\\x00-\\x1f\\x7f",
+    "digit": "0-9",
+    "graph": "!-~",
+    "lower": "a-z",
+    "print": " -~",
+    "punct": "!-/:-@\\[-`{-~",
+    "space": " \\t\\n\\r\\f\\v",
+    "upper": "A-Z",
+    "xdigit": "0-9A-Fa-f",
+}
+
+
+def _compile_bracket(expr: str) -> str:
+    """
+    Translate a complete bracket expression (including the outer brackets)
+    to a regular expression character class that never matches "/".
+    """
+    body = expr[1:-1]
+    negated = body[:1] in ("!", "^")
+    if negated:
+        body = body[1:]
+    members: list[str] = []
+    i = 0
+    while i < len(body):
+        class_match = re.match(r"\[:([a-z]+):]", body[i:])
+        if class_match and class_match.group(1) in _POSIX_CLASSES:
+            members.append(_POSIX_CLASSES[class_match.group(1)])
+            i += class_match.end()
+            continue
+        start = body[i]
+        i += 1
+        if i + 1 < len(body) and body[i] == "-":
+            end = body[i + 1]
+            i += 2
+            if start <= end:
+                members.append(f"{re.escape(start)}-{re.escape(end)}")
+            # A reversed range such as "z-a" matches nothing
+            continue
+        members.append(re.escape(start))
+    if negated:
+        return "[^/{}]".format("".join(members))
+    return "[{}]".format("".join(members)) if members else "(?!)"
 
 
 @lru_cache(maxsize=512)
@@ -42,6 +91,10 @@ def compile_pattern(pat: str) -> re.Pattern:  # type: ignore[type-arg]
                 re_bits.append(".*")
             else:
                 re_bits.append(r"[^/]*")
+            continue
+
+        if bit.startswith("[") and len(bit) > 1 and bit.endswith("]"):
+            re_bits.append(_compile_bracket(bit))
             continue
 
         if bit.startswith("["):
