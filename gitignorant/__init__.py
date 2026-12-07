@@ -137,6 +137,20 @@ def try_parse_rule(line: str) -> Optional["Rule"]:
     return Rule(negative=negative, content=line)
 
 
+def _normalize_path(path: str) -> str:
+    """
+    Convert the platform's path separators (e.g. `\\` on Windows) to `/`,
+    which is the only separator gitignore patterns use.
+
+    On platforms where `/` is the only separator, the path is returned as-is
+    (a backslash is a valid filename character there).
+    """
+    for sep in (os.sep, os.altsep):
+        if sep and sep != "/":
+            path = path.replace(sep, "/")
+    return path
+
+
 def _find_match(rules: List[Rule], path: str, is_dir: bool = False) -> Optional[bool]:
     """
     Internal helper function for check_match() and check_path_match().
@@ -149,6 +163,7 @@ def _find_match(rules: List[Rule], path: str, is_dir: bool = False) -> Optional[
 
     # Algorithm: Find the last matching rule in the list and
     #            figure out whether it was not negative.
+    path = _normalize_path(path)
     for rule in reversed(rules):
         if rule.matches(path, is_dir):
             return not rule.negative
@@ -159,6 +174,9 @@ def check_match(rules: List[Rule], path: str, is_dir: bool = False) -> bool:
     """
     Check whether the given string (likely a path) matches any of the given rules,
     but without any splitting of the path into components.
+
+    Platform path separators (e.g. `\\` on Windows) are converted to `/`
+    before matching, since gitignore patterns always use `/`.
 
     See check_path_match() for a version that splits the path into components.
     """
@@ -175,8 +193,9 @@ def check_path_match(
 
     In other words,
 
+    * Normalize platform path separators (e.g. `\\` on Windows) to `/`
     * Split the path into directory and the filename (using `split_path`)
-    * Split the directory into directory parts (using `os.sep`)
+    * Split the directory into directory parts
     * For each directory part from left to right, merge it with all previous directory
       parts and check that against all rules with `is_dir=True`
         * If a positive match is found, return `True` immediately
@@ -186,12 +205,13 @@ def check_path_match(
       If no match, return `False`.
     """
 
+    path = _normalize_path(path)
     dirname, _ = split_path(path)
-    dir_parts = [part for part in dirname.split(os.sep) if part]
+    dir_parts = [part for part in _normalize_path(dirname).split("/") if part]
     path_to_match = ""
 
     for part in dir_parts:
-        path_to_match = os.path.join(path_to_match, part)
+        path_to_match = f"{path_to_match}/{part}" if path_to_match else part
         match = _find_match(rules, path_to_match, is_dir=True)
         if match:
             # This directory is ignored, so everything inside it is also ignored

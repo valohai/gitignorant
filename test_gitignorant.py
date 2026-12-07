@@ -1,3 +1,5 @@
+import ntpath
+import os
 from typing import List
 
 import pytest
@@ -240,3 +242,46 @@ IGNORE_ALL_BY_DEFAULT_RULES = list(
 def test_ignore_all_but_excluded(path: str, expected: bool) -> None:
     """Test that we can ignore all files except those explicitly included"""
     assert check_path_match(IGNORE_ALL_BY_DEFAULT_RULES, path) == expected
+
+
+@pytest.fixture
+def windows_seps(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(os, "sep", "\\")
+    monkeypatch.setattr(os, "altsep", "/")
+
+
+@pytest.mark.parametrize(["expected", "path"], TEST_CASES)
+def test_check_match_windows_separators(
+    windows_seps: None,
+    rules: List[Rule],
+    path: str,
+    expected: bool,
+) -> None:
+    assert check_match(rules, path.replace("/", "\\")) == expected
+
+
+@pytest.mark.parametrize(["path", "expected"], CHECK_PATH_MATCH_CASES)
+def test_check_path_match_windows_separators(
+    windows_seps: None,
+    rules: List[Rule],
+    path: str,
+    expected: bool,
+) -> None:
+    win_path = path.replace("/", "\\")
+    assert check_path_match(rules, win_path, split_path=ntpath.split) == expected
+
+
+def test_check_match_windows_dir_separators(
+    windows_seps: None,
+    rules: List[Rule],
+) -> None:
+    assert check_match(rules, "foo\\recipes", is_dir=True)
+    assert not check_match(rules, "other\\recipes", is_dir=True)
+
+
+def test_backslash_is_literal_on_posix(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(os, "sep", "/")
+    monkeypatch.setattr(os, "altsep", None)
+    rules = list(parse_gitignore_file(["foo/bar"]))
+    assert check_match(rules, "foo/bar")
+    assert not check_match(rules, "foo\\bar")
