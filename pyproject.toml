@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "A parser for gitignore files"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.7"
+requires-python = ">=3.10"
 authors = [
     { name = "Aarni Koskela", email = "aarni@valohai.com" },
 ]
@@ -18,10 +18,10 @@ classifiers = [
     "Programming Language :: Python :: 3",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
-    "pre-commit",
-    "pytest",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
 ]
 
 [project.urls]
