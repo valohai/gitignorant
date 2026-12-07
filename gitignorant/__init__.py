@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 import os
 import re
+from collections.abc import Callable, Iterable
 from functools import lru_cache
-from typing import Callable, Iterable, List, Optional, TextIO, Tuple, Union
+from typing import TextIO
 
 __version__ = "0.4.0"
 
@@ -18,7 +21,7 @@ specials_re = re.compile(r"(\*+|\[|]|\?)")
 
 
 @lru_cache(maxsize=512)
-def compile_pattern(pat: str) -> "re.Pattern":  # type: ignore[type-arg]
+def compile_pattern(pat: str) -> re.Pattern:  # type: ignore[type-arg]
     # Start the pattern with "either the start of the string or a directory separator".
     # Whether or not we were anchored to the start of the path is checked within
     # `matches`.
@@ -55,7 +58,7 @@ def compile_pattern(pat: str) -> "re.Pattern":  # type: ignore[type-arg]
                 # Unescape everything but the dash – this may not be 100% correct.
                 esc_bit = re.escape(bit).replace("\\-", "-")
                 alternation_contents.append(esc_bit)
-            re_bits.append("[%s]" % "".join(alternation_contents))
+            re_bits.append("[{}]".format("".join(alternation_contents)))
             continue
 
         if re_bits and re_bits[-1] == ".*":
@@ -104,7 +107,7 @@ class Rule:
         return bool(res)
 
 
-def try_parse_rule(line: str) -> Optional["Rule"]:
+def try_parse_rule(line: str) -> Rule | None:
     line = line.rstrip()  # Remove all trailing spaces
     if line.endswith("\\"):
         # "Trailing spaces are ignored unless they are quoted with backslash ("\")."
@@ -151,7 +154,7 @@ def _normalize_path(path: str) -> str:
     return path
 
 
-def _find_match(rules: List[Rule], path: str, is_dir: bool = False) -> Optional[bool]:
+def _find_match(rules: list[Rule], path: str, is_dir: bool = False) -> bool | None:
     """
     Internal helper function for check_match() and check_path_match().
 
@@ -170,7 +173,7 @@ def _find_match(rules: List[Rule], path: str, is_dir: bool = False) -> Optional[
     return None
 
 
-def check_match(rules: List[Rule], path: str, is_dir: bool = False) -> bool:
+def check_match(rules: list[Rule], path: str, is_dir: bool = False) -> bool:
     """
     Check whether the given string (likely a path) matches any of the given rules,
     but without any splitting of the path into components.
@@ -184,9 +187,9 @@ def check_match(rules: List[Rule], path: str, is_dir: bool = False) -> bool:
 
 
 def check_path_match(
-    rules: List[Rule],
+    rules: list[Rule],
     path: str,
-    split_path: Callable[[str], Tuple[str, str]] = os.path.split,
+    split_path: Callable[[str], tuple[str, str]] = os.path.split,
 ) -> bool:
     """
     Check whether the given path or its parent directories match any of the rules.
@@ -220,7 +223,7 @@ def check_path_match(
     return check_match(rules, path, is_dir=False)
 
 
-def parse_gitignore_file(f: Union[TextIO, Iterable[str]]) -> Iterable[Rule]:
+def parse_gitignore_file(f: TextIO | Iterable[str]) -> Iterable[Rule]:
     for line in f:
         rule = try_parse_rule(line)
         if rule is not None:

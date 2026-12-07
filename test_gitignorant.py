@@ -1,6 +1,5 @@
 import ntpath
 import os
-from typing import List
 
 import pytest
 
@@ -43,7 +42,7 @@ notes/private
 
 
 @pytest.fixture(scope="session")
-def rules() -> List[Rule]:
+def rules() -> list[Rule]:
     return list(parse_gitignore_file(GITIGNORE_STRING.strip().splitlines()))
 
 
@@ -78,7 +77,7 @@ TEST_CASES = [
 @pytest.mark.parametrize(["expected", "path"], TEST_CASES)
 @pytest.mark.parametrize("func", ["check_match", "check_path_match"])
 def test_gitignorant_files(
-    rules: List[Rule],
+    rules: list[Rule],
     path: str,
     expected: bool,
     func: str,
@@ -99,7 +98,7 @@ def test_gitignorant_files(
         (True, "/recipes"),
     ],
 )
-def test_gitignorant_dirs(rules: List[Rule], path: str, expected: bool) -> None:
+def test_gitignorant_dirs(rules: list[Rule], path: str, expected: bool) -> None:
     assert check_match(rules, path, is_dir=True) == expected
 
 
@@ -213,7 +212,7 @@ CHECK_PATH_MATCH_CASES = [
 
 
 @pytest.mark.parametrize(["path", "expected"], CHECK_PATH_MATCH_CASES)
-def test_check_path_match(rules: List[Rule], path: str, expected: bool) -> None:
+def test_check_path_match(rules: list[Rule], path: str, expected: bool) -> None:
     assert check_path_match(rules, path) == expected
 
 
@@ -225,8 +224,8 @@ IGNORE_ALL_BY_DEFAULT_RULES = list(
             "!included_subdir/",
             "!included_subdir/*",
             "!*wildcard",
-        ]
-    )
+        ],
+    ),
 )
 
 
@@ -253,7 +252,7 @@ def windows_seps(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(["expected", "path"], TEST_CASES)
 def test_check_match_windows_separators(
     windows_seps: None,
-    rules: List[Rule],
+    rules: list[Rule],
     path: str,
     expected: bool,
 ) -> None:
@@ -263,7 +262,7 @@ def test_check_match_windows_separators(
 @pytest.mark.parametrize(["path", "expected"], CHECK_PATH_MATCH_CASES)
 def test_check_path_match_windows_separators(
     windows_seps: None,
-    rules: List[Rule],
+    rules: list[Rule],
     path: str,
     expected: bool,
 ) -> None:
@@ -273,7 +272,7 @@ def test_check_path_match_windows_separators(
 
 def test_check_match_windows_dir_separators(
     windows_seps: None,
-    rules: List[Rule],
+    rules: list[Rule],
 ) -> None:
     assert check_match(rules, "foo\\recipes", is_dir=True)
     assert not check_match(rules, "other\\recipes", is_dir=True)
