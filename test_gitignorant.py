@@ -284,3 +284,35 @@ def test_backslash_is_literal_on_posix(monkeypatch: pytest.MonkeyPatch) -> None:
     rules = list(parse_gitignore_file(["foo/bar"]))
     assert check_match(rules, "foo/bar")
     assert not check_match(rules, "foo\\bar")
+
+
+@pytest.mark.parametrize(
+    ("pattern", "path", "expected"),
+    [
+        ("[!a]x", "bx", True),
+        ("[!a]x", "ax", False),
+        ("[^a]x", "bx", True),
+        ("[^a]x", "ax", False),
+        ("[!a]x", "/x", False),
+        ("[]]x", "]x", True),
+        ("[]]x", "ax", False),
+        ("[!]]x", "ax", True),
+        ("[!]]x", "]x", False),
+        ("[a-c]x", "bx", True),
+        ("[a-c]x", "dx", False),
+        ("[a-c-]x", "-x", True),
+        ("[z-a]x", "bx", False),
+        ("[[:digit:]]x", "1x", True),
+        ("[[:digit:]]x", "ax", False),
+        ("[[:alpha:][:digit:]]x", "ax", True),
+        ("[[:alpha:][:digit:]]x", "1x", True),
+        ("[[:alpha:][:digit:]]x", "-x", False),
+        ("[![:alpha:]]x", "1x", True),
+        ("[![:alpha:]]x", "ax", False),
+    ],
+)
+def test_bracket_expressions(pattern: str, path: str, expected: bool) -> None:
+    # Expected values were checked against `git check-ignore`
+    rule = try_parse_rule(pattern)
+    assert rule
+    assert rule.matches(path, is_dir=False) == expected
