@@ -284,3 +284,28 @@ def test_backslash_is_literal_on_posix(monkeypatch: pytest.MonkeyPatch) -> None:
     rules = list(parse_gitignore_file(["foo/bar"]))
     assert check_match(rules, "foo/bar")
     assert not check_match(rules, "foo\\bar")
+
+
+@pytest.mark.parametrize(
+    ("pattern", "path", "expected"),
+    [
+        # A separator in the middle anchors the pattern to the .gitignore directory
+        ("doc/frotz", "doc/frotz", True),
+        ("doc/frotz", "a/doc/frotz", False),
+        ("doc/*.txt", "doc/a.txt", True),
+        ("doc/*.txt", "x/doc/a.txt", False),
+        ("a/?", "a/b", True),
+        ("a/?", "x/a/b", False),
+        # A leading separator is stripped and anchors as well
+        ("/doc", "doc", True),
+        ("/doc", "x/doc", False),
+        # Without a separator the pattern matches at any depth
+        ("frotz", "a/frotz", True),
+        ("*.txt", "a/b/c.txt", True),
+    ],
+)
+def test_slash_anchors_file_patterns(pattern: str, path: str, expected: bool) -> None:
+    # Expected values were checked against `git check-ignore`
+    rule = try_parse_rule(pattern)
+    assert rule
+    assert rule.matches(path, is_dir=False) == expected
